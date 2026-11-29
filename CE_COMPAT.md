@@ -125,6 +125,9 @@ CSRF plus `/auth/sign-in/`, keeps the `session-id` cookie, and routes only these
 operations through the app API when session credentials are configured
 (`PLANE_SESSION_EMAIL` + `PLANE_SESSION_PASSWORD`, or
 `PLANE_SESSION_COOKIE`). Without credentials, `CE_SESSION_TOOLS` stay hidden.
+Use `PLANE_MCP_TOOL_PROFILE=full` to discover archive tools on CE. The default
+`core` profile lists `page` when session credentials are configured. Registered
+archive tools remain callable by name in either profile.
 Cloud ignores those variables and uses SDK/PAT routes.
 
 CE limitations: project pages only; no workspace pages and no work-item/page

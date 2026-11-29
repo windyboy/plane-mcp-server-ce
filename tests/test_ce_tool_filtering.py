@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from plane_mcp.server import get_stdio_mcp
+from plane_mcp.server import get_header_mcp, get_stdio_mcp
 from plane_mcp.tools import (
     CE_SESSION_TOOLS,
     CE_UNAVAILABLE_TOOLS,
@@ -18,10 +18,10 @@ _SNAPSHOT = Path(__file__).with_name("tool_surface_snapshot.json")
 
 
 @pytest.fixture(autouse=True)
-def _clear_session_env(monkeypatch):
-    """Default every test to *no* app-session credentials configured."""
+def _full_discovery_env(monkeypatch):
     for var in ("PLANE_SESSION_EMAIL", "PLANE_SESSION_PASSWORD", "PLANE_SESSION_COOKIE"):
         monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("PLANE_MCP_TOOL_PROFILE", "full")
 
 
 def _discovery() -> set[str]:
@@ -83,6 +83,7 @@ def test_community_mode_exposes_page_resource_with_credentials(monkeypatch):
 
 def test_cloud_mode_keeps_full_tool_surface(monkeypatch):
     monkeypatch.setenv("PLANE_MCP_EDITION", "cloud")
+    monkeypatch.delenv("PLANE_MCP_TOOL_PROFILE")
 
     tool_names = _discovery()
 
@@ -130,12 +131,15 @@ def test_tool_surface_snapshot(monkeypatch):
 
 def test_auto_mode_detects_a_self_hosted_url(monkeypatch):
     monkeypatch.setenv("PLANE_MCP_EDITION", "auto")
+    monkeypatch.delenv("PLANE_MCP_TOOL_PROFILE")
     monkeypatch.delenv("PLANE_INTERNAL_BASE_URL", raising=False)
     monkeypatch.setenv("PLANE_BASE_URL", "https://plane.example.test")
 
     tool_names = _discovery()
 
     assert not tool_names & CE_UNAVAILABLE_TOOLS
+    assert "list_projects" in tool_names
+    assert "create_project" not in tool_names
 
 
 def test_community_mode_does_not_advertise_unsupported_pql(monkeypatch):
@@ -148,3 +152,53 @@ def test_cloud_mode_keeps_pql(monkeypatch):
     monkeypatch.setenv("PLANE_MCP_EDITION", "cloud")
 
     assert "pql" in _registered("list_work_items").parameters["properties"]
+
+
+@pytest.mark.parametrize("factory", [get_stdio_mcp, get_header_mcp])
+def test_ce_default_lists_everyday_tools(factory, monkeypatch):
+    monkeypatch.setenv("PLANE_MCP_EDITION", "community")
+    monkeypatch.delenv("PLANE_MCP_TOOL_PROFILE")
+    mcp = factory()
+
+    listed = asyncio.run(mcp.list_tools())
+    surface = {tool.name: sorted(tool.parameters.get("required") or []) for tool in listed}
+    full_surface = json.loads(_SNAPSHOT.read_text())["community"]
+    assert len(surface) == 17
+    assert surface.items() < full_surface.items()
+    assert {
+        "list_projects",
+        "retrieve_work_item_by_identifier",
+        "create_work_item",
+        "update_work_item",
+        "create_work_item_comment",
+        "create_work_item_relation",
+    } <= surface.keys()
+    assert not {"get_pql_reference", "list_cycles", "list_modules", "delete_work_item", "page"} & surface.keys()
+
+
+def test_core_profile_respects_page_session_requirements(monkeypatch):
+    monkeypatch.setenv("PLANE_MCP_EDITION", "community")
+    monkeypatch.setenv("PLANE_MCP_TOOL_PROFILE", "core")
+    monkeypatch.setenv("PLANE_SESSION_COOKIE", "test-session")
+
+    tool_names = _discovery()
+
+    assert PAGE_RESOURCE_TOOL in tool_names
+    assert not tool_names & PAGE_ALIAS_TOOLS
+
+
+def test_core_cloud_profile_preserves_epic_workflow(monkeypatch):
+    monkeypatch.setenv("PLANE_MCP_EDITION", "cloud")
+    monkeypatch.setenv("PLANE_MCP_TOOL_PROFILE", "core")
+
+    assert {"get_pql_reference", "resolve_work_item_type", PAGE_RESOURCE_TOOL} <= _discovery()
+
+
+def test_core_profile_keeps_hidden_tools_resolvable(monkeypatch):
+    monkeypatch.setenv("PLANE_MCP_EDITION", "community")
+    monkeypatch.setenv("PLANE_MCP_TOOL_PROFILE", "core")
+    mcp = get_stdio_mcp()
+
+    tool = asyncio.run(mcp.get_tool("delete_work_item"))
+
+    assert tool is not None

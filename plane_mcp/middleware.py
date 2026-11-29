@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from fastmcp.server.middleware import Middleware, MiddlewareContext
@@ -13,23 +13,20 @@ from fastmcp.tools import Tool
 
 
 class PlaneToolVisibilityMiddleware(Middleware):
-    """Keep compatibility-alias tools callable but out of MCP discovery.
+    """Filter MCP discovery by tool visibility and the selected profile.
 
-    ``tools/list`` responses drop the hidden names; ``tools/call`` is untouched,
-    so existing clients keep working while new clients see only the canonical
-    resource tools. See PAGE_ALIAS_TOOLS in ``plane_mcp.tools``.
+    ``tools/call`` still resolves any registered tool by name.
     """
 
-    def __init__(self, hidden_tools: frozenset[str]) -> None:
-        self.hidden_tools = frozenset(hidden_tools)
+    def __init__(self, is_visible: Callable[[str], bool]) -> None:
+        self.is_visible = is_visible
 
     async def on_list_tools(
         self,
         context: MiddlewareContext[Any],
         call_next: Any,
     ) -> Sequence[Tool]:
-        tools = await call_next(context)
-        return [tool for tool in tools if tool.name not in self.hidden_tools]
+        return [tool for tool in await call_next(context) if self.is_visible(tool.name)]
 
 
 class PlaneLoggingMiddleware(StructuredLoggingMiddleware):

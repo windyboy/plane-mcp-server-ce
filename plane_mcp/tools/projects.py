@@ -47,7 +47,7 @@ def register_project_tools(mcp: FastMCP) -> None:
         List projects in a workspace (lite, paginated).
 
         Trimmed fields: id, identifier, name, description, emoji, icon_prop,
-        cover_image, cover_image_url, archived_at. For full detail use retrieve_project.
+        cover_image, cover_image_url, archived_at.
 
         Args:
             cursor: Prior response's next_cursor; omit for first page.

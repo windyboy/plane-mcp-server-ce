@@ -1,3 +1,11 @@
+CE_SERVER_INSTRUCTIONS = """
+Work items belong to a project. Use list_projects to find its UUID from its
+name or short identifier. Use retrieve_work_item_by_identifier for identifiers
+such as PROJ-12, and search_work_items to find work items by keyword.
+Use list_states, get_project_members, and list_labels to look up IDs before
+setting a state, assigning a member, or applying a label.
+"""
+
 SERVER_INSTRUCTIONS = """
 ## Epics
 

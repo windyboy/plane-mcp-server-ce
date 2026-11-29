@@ -16,7 +16,7 @@ Python 3.10 or later is required. Package: `plane-community-mcp`; command:
 
 ```bash
 uvx --from plane-community-mcp plane-mcp-server-ce --help
-uvx --from plane-community-mcp==0.7.1 plane-mcp-server-ce --help
+uvx --from plane-community-mcp==0.8.0 plane-mcp-server-ce --help
 ```
 
 `pip` / `pipx`:
@@ -66,6 +66,13 @@ Docker: rebuild the image so the new version is baked in:
 ```bash
 git pull && docker build -t plane-mcp-server-ce .
 ```
+
+### Upgrading to 0.8.0
+
+CE now lists a core set of 17 tools with a PAT and no app-session credentials.
+Set `PLANE_MCP_TOOL_PROFILE=full` in the server environment to keep the broader
+tool list from 0.7.x. Restart the server and reconnect clients so they refresh
+the list. Existing calls by tool name still work for every registered tool.
 
 ### Upgrading to 0.7.0
 
@@ -171,11 +178,23 @@ docker run -p 8211:8211 \
 | `PLANE_API_KEY` | stdio | Personal API key. |
 | `PLANE_WORKSPACE_SLUG` | stdio | Workspace slug. |
 | `PLANE_MCP_EDITION` | Recommended | Set to `community` for CE-only tool discovery. |
+| `PLANE_MCP_TOOL_PROFILE` | No | `core` for everyday tools, `full` for all available tools. Defaults to `core` on CE and `full` on Cloud. |
 | `PLANE_CE_CAPABILITIES` | No | Comma-separated CE capability keys (e.g. `pages.parent_id`) enabled beyond the verified baseline. |
 | `PLANE_INTERNAL_BASE_URL` | No | Internal Plane URL for server-to-server calls. |
 | `MCP_PATH_PREFIX` | No | HTTP route prefix. |
 | `LOG_LEVEL` | No | Python log level; default `INFO`. |
 | `LOG_USER_INFO` | No | Set to `true` to include display name in logs. |
+
+### Everyday tool discovery
+
+With a PAT and no app-session credentials, CE lists 17 core tools for
+finding projects and work items, creating and updating tasks, and working
+with comments and relations. The `page` tool appears with app-session credentials.
+
+For tools such as cycles, modules, and work-item deletion, set
+`PLANE_MCP_TOOL_PROFILE=full` in the server environment, then restart the server
+and reconnect the client. Calls by name work for every registered tool in
+either profile.
 
 ### Session-only CE tools
 

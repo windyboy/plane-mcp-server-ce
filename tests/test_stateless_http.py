@@ -5,22 +5,18 @@ which prevents unbounded session accumulation in
 StreamableHTTPSessionManager._server_instances.
 """
 
-import pytest
-from fastmcp import FastMCP
-from starlette.testclient import TestClient
+import asyncio
 
-from plane_mcp.auth import PlaneHeaderAuthProvider
+import httpx
+import pytest
+
+from plane_mcp.server import get_header_mcp
 
 
 @pytest.fixture()
 def header_mcp():
     """Build a header-auth MCP server."""
-    return FastMCP(
-        "Plane MCP Server (header-http)",
-        auth=PlaneHeaderAuthProvider(
-            required_scopes=["read", "write"],
-        ),
-    )
+    return get_header_mcp()
 
 
 class TestStatelessHttpHeader:
@@ -34,7 +30,10 @@ class TestStatelessHttpHeader:
     def test_header_mcp_endpoint_responds(self, header_mcp):
         """The /mcp endpoint should accept POST requests in stateless mode."""
         app = header_mcp.http_app(stateless_http=True)
-        client = TestClient(app, raise_server_exceptions=False)
-        response = client.post("/mcp", json={"jsonrpc": "2.0", "method": "initialize", "id": 1})
-        # Without auth headers, expect 401/403, not 500
+
+        async def initialize():
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+                return await client.post("/mcp", json={"jsonrpc": "2.0", "method": "initialize", "id": 1})
+
+        response = asyncio.run(initialize())
         assert response.status_code in (401, 403)

@@ -1,8 +1,12 @@
 """Tools for Plane MCP Server."""
 
+import os
+from collections.abc import Callable
+
 from fastmcp import FastMCP
 
-from plane_mcp.app_session import is_community_edition, session_auth_available
+from plane_mcp.app_session import session_auth_available
+from plane_mcp.middleware import PlaneToolVisibilityMiddleware
 from plane_mcp.tools.cycles import register_cycle_tools
 from plane_mcp.tools.initiatives import register_initiative_tools
 from plane_mcp.tools.intake import register_intake_tools
@@ -119,24 +123,53 @@ PAGE_ALIAS_TOOLS = frozenset(
 )
 PAGE_RESOURCE_TOOL = "page"
 
+# Tools for day-to-day work on existing projects. Edition and session checks
+# still determine which of these are available on the current server.
+CORE_DISCOVERY_TOOLS = frozenset(
+    {
+        "get_me",
+        "list_projects",
+        "get_project_members",
+        "list_states",
+        "list_labels",
+        "list_work_items",
+        "search_work_items",
+        "retrieve_work_item",
+        "retrieve_work_item_by_identifier",
+        "create_work_item",
+        "update_work_item",
+        "manage_work_item_assignee",
+        "manage_work_item_label",
+        "list_work_item_comments",
+        "create_work_item_comment",
+        "list_work_item_relations",
+        "create_work_item_relation",
+        PAGE_RESOURCE_TOOL,
+    }
+)
 
-def hidden_discovery_tools() -> frozenset[str]:
-    """Tool names that stay callable but are excluded from MCP discovery.
 
-    The page aliases are always hidden; on CE without app-session credentials the
-    ``page`` resource tool is hidden too (its operations are all session-only on
-    CE). Calls to hidden tools still resolve and fail with a clear error from
-    ``plane_mcp.page_backends.get_page_backend`` instead of a cryptic 401/404.
-    """
-    hidden = set(PAGE_ALIAS_TOOLS)
-    if is_community_edition() and not session_auth_available():
-        hidden.add(PAGE_RESOURCE_TOOL)
-    return frozenset(hidden)
+def _discovery_filter(*, ce_mode: bool, has_session: bool) -> Callable[[str], bool]:
+    profile = os.getenv("PLANE_MCP_TOOL_PROFILE", "").strip().lower() or ("core" if ce_mode else "full")
+    hidden = PAGE_ALIAS_TOOLS
+    if ce_mode and not has_session:
+        hidden = hidden | {PAGE_RESOURCE_TOOL}
+
+    if profile == "full":
+        return lambda name: name not in hidden
+    if profile == "core":
+        visible = CORE_DISCOVERY_TOOLS - hidden
+        if not ce_mode:
+            visible = visible | {"delete_work_item", "get_pql_reference", "resolve_work_item_type"}
+        return lambda name: name in visible
+    raise ValueError("PLANE_MCP_TOOL_PROFILE must be 'full' or 'core'")
 
 
-def register_tools(mcp: FastMCP) -> None:
-    """Register all tools with the MCP server."""
-    ce_mode = is_community_edition()
+def register_tools(mcp: FastMCP, *, ce_mode: bool) -> None:
+    """Register tools and configure discovery for the selected edition."""
+    has_session = ce_mode and session_auth_available()
+    mcp.add_middleware(PlaneToolVisibilityMiddleware(_discovery_filter(ce_mode=ce_mode, has_session=has_session)))
+
     register_project_tools(mcp)
     register_work_item_tools(mcp, supports_pql=not ce_mode)
     register_work_item_activity_tools(mcp)
@@ -162,9 +195,6 @@ def register_tools(mcp: FastMCP) -> None:
     register_pql_tools(mcp)
 
     if ce_mode:
-        hidden = set(CE_UNAVAILABLE_TOOLS)
-        # Session-only capabilities stay hidden unless app-session auth is set up.
-        if not session_auth_available():
-            hidden |= CE_SESSION_TOOLS
-        for tool_name in hidden:
+        unavailable = CE_UNAVAILABLE_TOOLS if has_session else CE_UNAVAILABLE_TOOLS | CE_SESSION_TOOLS
+        for tool_name in unavailable:
             mcp.local_provider.remove_tool(tool_name)

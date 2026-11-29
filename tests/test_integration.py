@@ -259,127 +259,21 @@ def test_full_integration():
     asyncio.run(run_integration_test())
 
 
-# Expected tools that should be registered with the MCP server
-EXPECTED_TOOLS = [
-    # Project tools
-    "create_project",
+CORE_TOOLS = {
     "list_projects",
-    "retrieve_project",
-    "update_project",
-    "delete_project",
-    # Work item tools
-    "create_work_item",
     "list_work_items",
-    "retrieve_work_item",
+    "retrieve_work_item_by_identifier",
+    "create_work_item",
     "update_work_item",
-    "delete_work_item",
-    # Label tools
-    "list_labels",
-    "create_label",
-    "retrieve_label",
-    "update_label",
-    "delete_label",
-    # State tools
-    "list_states",
-    "create_state",
-    "retrieve_state",
-    "update_state",
-    "delete_state",
-    # Page tools
-    "list_pages",
-    "retrieve_page",
-    "create_page",
-    # Work item activity tools
-    "list_work_item_activities",
-    "retrieve_work_item_activity",
-    # Work item comment tools
     "list_work_item_comments",
-    "retrieve_work_item_comment",
     "create_work_item_comment",
-    "update_work_item_comment",
-    "delete_work_item_comment",
-    # Work item link tools
-    "list_work_item_links",
-    "retrieve_work_item_link",
-    "create_work_item_link",
-    "update_work_item_link",
-    "delete_work_item_link",
-    # Work item relation tools
     "list_work_item_relations",
     "create_work_item_relation",
-    "remove_work_item_relation",
-    # Work item relation definition tools
-    "list_work_item_relation_definitions",
-    "create_work_item_relation_definition",
-    "update_work_item_relation_definition",
-    "delete_work_item_relation_definition",
-    # Work item type tools
-    "list_work_item_types",
-    "create_work_item_type",
-    "retrieve_work_item_type",
-    "update_work_item_type",
-    "delete_work_item_type",
-    "import_work_item_types_to_project",
-    "resolve_work_item_type",
-    # Work log tools
-    "list_work_logs",
-    "create_work_log",
-    "update_work_log",
-    "delete_work_log",
-    # Workspace tools
-    "get_workspace_members",
-    "get_features",
-    "update_workspace_features",
-    # Role tools
-    "list_roles",
-    "retrieve_role",
-    # Cycle tools
-    "list_cycles",
-    "create_cycle",
-    "retrieve_cycle",
-    "update_cycle",
-    "delete_cycle",
-    "manage_cycle_work_items",
-    "list_cycle_work_items",
-    "transfer_cycle_work_items",
-    "manage_cycle_archive",
-    # Module tools
-    "list_modules",
-    "create_module",
-    "retrieve_module",
-    "update_module",
-    "delete_module",
-    "manage_module_work_items",
-    "list_module_work_items",
-    "manage_module_archive",
-    # Initiative tools
-    "list_initiatives",
-    "create_initiative",
-    "retrieve_initiative",
-    "update_initiative",
-    "delete_initiative",
-    # Intake tools
-    "list_intake_work_items",
-    "create_intake_work_item",
-    "retrieve_intake_work_item",
-    "update_intake_work_item",
-    "delete_intake_work_item",
-    # User tools
-    "get_me",
-    # Work item property tools
-    "list_work_item_properties",
-    "create_work_item_property",
-    "retrieve_work_item_property",
-    "update_work_item_property",
-    "delete_work_item_property",
-]
+}
 
 
 async def run_tools_availability_test():
-    """
-    Test that all expected tools are available on the MCP server.
-    This test verifies that all registered tools are exposed correctly.
-    """
+    """Verify core discovery on the configured server."""
     config = get_config()
 
     transport = StreamableHttpTransport(
@@ -391,28 +285,12 @@ async def run_tools_availability_test():
     )
 
     async with Client(transport=transport) as client:
-        # Get list of available tools
-        tools = await client.list_tools()
-        tool_names = {tool.name for tool in tools}
-
-        print(f"Found {len(tool_names)} tools on the server")
-
-        # Check that all expected tools are available
-        missing_tools = []
-        for expected_tool in EXPECTED_TOOLS:
-            if expected_tool not in tool_names:
-                missing_tools.append(expected_tool)
-
-        if missing_tools:
-            print(f"Missing tools: {missing_tools}")
-            raise AssertionError(f"The following expected tools are not available: {missing_tools}")
-
-        print(f"All {len(EXPECTED_TOOLS)} expected tools are available!")
-        print("Tools availability test passed!")
+        available = {tool.name for tool in await client.list_tools()}
+        missing = CORE_TOOLS - available
+        assert not missing, f"Missing core tools: {sorted(missing)}"
 
 
 def test_tools_availability():
-    """Pytest entry point - verifies all expected tools are registered."""
     asyncio.run(run_tools_availability_test())
 
 
