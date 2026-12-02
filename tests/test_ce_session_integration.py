@@ -32,6 +32,7 @@ def _has_live_config(*variables: str) -> bool:
 def ce_env(monkeypatch):
     """Run the in-memory server in CE mode with PAT + session creds wired up."""
     monkeypatch.setenv("PLANE_MCP_EDITION", "community")
+    monkeypatch.setenv("PLANE_MCP_TOOL_PROFILE", "full")
     monkeypatch.setenv("PLANE_API_KEY", os.getenv("PLANE_TEST_API_KEY", "session-only"))
     monkeypatch.setenv("PLANE_WORKSPACE_SLUG", os.environ["PLANE_TEST_WORKSPACE_SLUG"])
     from plane_mcp import app_session
@@ -107,7 +108,7 @@ async def _pages_roundtrip():
 
     async with Client(get_stdio_mcp()) as client:
         names = {t.name for t in await client.list_tools()}
-        assert {"list_pages", "create_page", "retrieve_page"} <= names
+        assert "page" in names
 
         project_id = os.environ["PLANE_TEST_PROJECT_ID"]
         page = _val(

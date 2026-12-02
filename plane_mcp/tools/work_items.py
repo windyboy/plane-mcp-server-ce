@@ -446,23 +446,29 @@ def register_work_item_tools(mcp: FastMCP, *, supports_pql: bool = True) -> None
         )
 
         data = UpdateWorkItem(
-            name=name,
-            assignees=assignees,
-            labels=labels,
-            type_id=type_id,
-            point=point,
-            description_html=_resolve_description_html(description_html, description_stripped),
-            priority=validated_priority,
-            start_date=start_date,
-            target_date=target_date,
-            sort_order=sort_order,
-            is_draft=is_draft,
-            external_source=external_source,
-            external_id=external_id,
-            parent=parent,
-            state=state,
-            estimate_point=estimate_point,
-            type=type,
+            **{
+                key: value
+                for key, value in {
+                    "name": name,
+                    "assignees": assignees,
+                    "labels": labels,
+                    "type_id": type_id,
+                    "point": point,
+                    "description_html": _resolve_description_html(description_html, description_stripped),
+                    "priority": validated_priority,
+                    "start_date": start_date,
+                    "target_date": target_date,
+                    "sort_order": sort_order,
+                    "is_draft": is_draft,
+                    "external_source": external_source,
+                    "external_id": external_id,
+                    "parent": parent,
+                    "state": state,
+                    "estimate_point": estimate_point,
+                    "type": type,
+                }.items()
+                if value is not None
+            }
         )
 
         return client.work_items.update(
